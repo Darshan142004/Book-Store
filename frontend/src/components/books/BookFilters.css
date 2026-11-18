@@ -1,0 +1,34 @@
+.book-filters {
+  padding: var(--space-4);
+}
+
+.book-filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.book-filters-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.book-filter-item {
+  min-width: 170px;
+}
+
+.book-filter-select {
+  padding-top: 0.4375rem;
+  padding-bottom: 0.4375rem;
+  font-size: 0.875rem;
+}
+
+.book-filters-count {
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+
