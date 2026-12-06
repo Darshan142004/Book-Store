@@ -37,11 +37,18 @@ export function validateRegisterForm({ name, email, phone, password, confirmPass
   return errors;
 }
 
-export function validateBookForm({ title, author, isbn, categoryId, price, discountPrice, stockQuantity }) {
+export function validateBookForm({ title, author, isbn, categoryId, price, discountPrice, stockQuantity, coverImage }) {
   const errors = {};
   if (!title || title.trim().length < 2) errors.title = 'Book title is required.';
   if (!author || author.trim().length < 2) errors.author = 'Author name is required.';
-  if (!isbn || isbn.trim().length < 4) errors.isbn = 'ISBN is required.';
+
+  const cleanIsbn = (isbn || '').replace(/[\s-]/g, '').toUpperCase();
+  if (!cleanIsbn) {
+    errors.isbn = 'ISBN is required.';
+  } else if (!/^(?:\d{10}|\d{9}X|\d{13})$/.test(cleanIsbn)) {
+    errors.isbn = 'Enter a valid 10-digit or 13-digit ISBN.';
+  }
+
   if (!categoryId) errors.categoryId = 'Please select a category.';
 
   const numPrice = Number(price);
@@ -60,6 +67,17 @@ export function validateBookForm({ title, author, isbn, categoryId, price, disco
     const qty = Number(stockQuantity);
     if (!Number.isInteger(qty) || qty < 0) {
       errors.stockQuantity = 'Stock quantity must be a whole number (0 or greater).';
+    }
+  }
+
+  if (coverImage && coverImage.trim()) {
+    try {
+      const parsed = new URL(coverImage.trim());
+      if (!['http:', 'https:'].includes(parsed.protocol)) {
+        errors.coverImage = 'Cover image URL must start with http:// or https://.';
+      }
+    } catch {
+      errors.coverImage = 'Enter a valid cover image URL or leave blank.';
     }
   }
   return errors;

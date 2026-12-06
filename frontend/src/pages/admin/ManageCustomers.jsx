@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Eye, UserPlus, Users, X } from 'lucide-react';
 import Button from '../../components/common/Button';
 import EmptyState from '../../components/common/EmptyState';
@@ -269,6 +270,34 @@ export default function ManageCustomers() {
               </button>
             </div>
             <div className="modal-body">
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+                  gap: 'var(--space-3)',
+                  padding: 'var(--space-3)',
+                  backgroundColor: 'var(--color-bg)',
+                  border: '1px solid var(--color-border)',
+                  borderRadius: 'var(--radius-md)',
+                  marginBottom: 'var(--space-4)',
+                  fontSize: '0.8125rem',
+                }}
+              >
+                <div>
+                  <span style={{ color: 'var(--color-text-muted)', display: 'block' }}>Phone</span>
+                  <strong>{detailData.customer.phone || '—'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--color-text-muted)', display: 'block' }}>Email</span>
+                  <strong>{detailData.customer.email || '—'}</strong>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--color-text-muted)', display: 'block' }}>Type &amp; Status</span>
+                  <StatusBadge label={detailData.customer.customerType} />{' '}
+                  <StatusBadge label={detailData.customer.status} />
+                </div>
+              </div>
+
               {detailData.orders.length === 0 ? (
                 <p style={{ color: 'var(--color-text-muted)' }}>No orders recorded yet.</p>
               ) : (
@@ -286,7 +315,15 @@ export default function ManageCustomers() {
                     <tbody>
                       {detailData.orders.map((o) => (
                         <tr key={o._id}>
-                          <td>{o.orderNumber}</td>
+                          <td>
+                            <Link
+                              to={`/manage/orders/${o._id}`}
+                              style={{ fontWeight: 600, color: 'var(--color-primary)' }}
+                              onClick={() => setDetailData(null)}
+                            >
+                              {o.orderNumber}
+                            </Link>
+                          </td>
                           <td>
                             <StatusBadge label={o.orderSource} />
                           </td>

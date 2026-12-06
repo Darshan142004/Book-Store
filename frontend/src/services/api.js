@@ -26,8 +26,9 @@ api.interceptors.response.use(
   (error) => {
     if (error.response && error.response.status === 401) {
       const requestUrl = error.config?.url || '';
-      if (!requestUrl.includes('/auth/login')) {
+      if (!requestUrl.includes('/auth/login') && !requestUrl.includes('/auth/demo-login')) {
         localStorage.removeItem('bookstore_token');
+        window.dispatchEvent(new Event('bookstore:unauthorized'));
       }
     }
     return Promise.reject(error);
@@ -36,6 +37,8 @@ api.interceptors.response.use(
 
 export const authAPI = {
   login: (data) => api.post('/auth/login', data),
+  demoStatus: () => api.get('/auth/demo-status'),
+  demoLogin: (role) => api.post('/auth/demo-login', { role }),
   register: (data) => api.post('/auth/register', data),
   me: () => api.get('/auth/me'),
 };
@@ -70,6 +73,7 @@ export const customerAPI = {
 
 export const orderAPI = {
   config: () => api.get('/orders/config'),
+  staffSummary: () => api.get('/orders/staff-summary'),
   placeOnline: (data) => api.post('/orders/online', data),
   placePOS: (data) => api.post('/orders/pos', data),
   myOrders: () => api.get('/orders/my'),
@@ -90,7 +94,7 @@ export const userAPI = {
 };
 
 export const reportAPI = {
-  summary: () => api.get('/reports/summary'),
+  summary: (params) => api.get('/reports/summary', { params }),
   revenue: (params) => api.get('/reports/revenue', { params }),
   bestSellers: (params) => api.get('/reports/best-sellers', { params }),
   lowStock: () => api.get('/reports/low-stock'),

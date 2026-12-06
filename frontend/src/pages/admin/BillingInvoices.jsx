@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { FileSpreadsheet, Printer } from 'lucide-react';
 import Button from '../../components/common/Button';
 import EmptyState from '../../components/common/EmptyState';
@@ -107,7 +107,12 @@ export default function BillingInvoices() {
                 <tr key={order._id}>
                   <td style={{ fontWeight: 600 }}>{order.invoiceNumber}</td>
                   <td>
-                    <div>{order.orderNumber}</div>
+                    <Link
+                      to={`/manage/orders/${order._id}`}
+                      style={{ fontWeight: 600, color: 'var(--color-primary)' }}
+                    >
+                      {order.orderNumber}
+                    </Link>
                     <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
                       {formatDate(order.createdAt)}
                     </div>

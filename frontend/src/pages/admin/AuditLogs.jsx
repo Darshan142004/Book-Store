@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { History } from 'lucide-react';
+import { ChevronLeft, ChevronRight, History } from 'lucide-react';
+import Button from '../../components/common/Button';
 import EmptyState from '../../components/common/EmptyState';
 import Loader from '../../components/common/Loader';
 import SearchBar from '../../components/common/SearchBar';
@@ -16,6 +17,8 @@ export default function AuditLogs() {
   const [logs, setLogs] = useState([]);
   const [entityType, setEntityType] = useState('All');
   const [actionSearch, setActionSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const debouncedAction = useDebounce(actionSearch, 200);
 
@@ -25,10 +28,13 @@ export default function AuditLogs() {
       .list({
         entityType,
         action: debouncedAction,
-        limit: 50,
+        page,
+        limit: 25,
       })
       .then(({ data }) => {
-        if (active) setLogs(data.logs || []);
+        if (!active) return;
+        setLogs(data.logs || []);
+        setPagination(data.pagination || { total: 0, page: 1, totalPages: 1 });
       })
       .catch(() => {
         if (active) showToast('Failed to load audit logs.', 'error');
@@ -40,7 +46,7 @@ export default function AuditLogs() {
     return () => {
       active = false;
     };
-  }, [entityType, debouncedAction, showToast]);
+  }, [entityType, debouncedAction, page, showToast]);
 
   return (
     <div>
@@ -57,7 +63,10 @@ export default function AuditLogs() {
         <div style={{ width: '100%', maxWidth: '300px' }}>
           <SearchBar
             value={actionSearch}
-            onChange={setActionSearch}
+            onChange={(val) => {
+              setActionSearch(val);
+              setPage(1);
+            }}
             placeholder="Filter by action name..."
           />
         </div>
@@ -66,7 +75,10 @@ export default function AuditLogs() {
           className="form-select"
           style={{ width: 'auto' }}
           value={entityType}
-          onChange={(e) => setEntityType(e.target.value)}
+          onChange={(e) => {
+            setEntityType(e.target.value);
+            setPage(1);
+          }}
           aria-label="Filter by entity type"
         >
           {ENTITY_TYPES.map((type) => (
@@ -91,7 +103,7 @@ export default function AuditLogs() {
             <thead>
               <tr>
                 <th>Timestamp</th>
-                <th>Entity</th>
+                <th>Target</th>
                 <th>Action</th>
                 <th>Actor</th>
                 <th>Details</th>
@@ -103,6 +115,11 @@ export default function AuditLogs() {
                   <td style={{ whiteSpace: 'nowrap' }}>{formatDateTime(log.createdAt)}</td>
                   <td>
                     <StatusBadge label={log.entityType} />
+                    {log.entityId && (
+                      <div style={{ fontSize: '0.7rem', color: 'var(--color-text-muted)', marginTop: '0.15rem' }}>
+                        #{String(log.entityId).slice(-6)}
+                      </div>
+                    )}
                   </td>
                   <td>
                     <code style={{ fontSize: '0.8125rem' }}>{log.action}</code>
@@ -118,6 +135,40 @@ export default function AuditLogs() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!loading && pagination.totalPages > 1 && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 'var(--space-3)',
+            marginTop: 'var(--space-5)',
+          }}
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+          >
+            <ChevronLeft size={16} />
+            Previous
+          </Button>
+          <span style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
+            Page <strong>{pagination.page}</strong> of <strong>{pagination.totalPages}</strong>
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= pagination.totalPages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next
+            <ChevronRight size={16} />
+          </Button>
         </div>
       )}
     </div>

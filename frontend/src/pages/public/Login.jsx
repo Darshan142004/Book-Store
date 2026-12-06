@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Eye, EyeOff, Info, LogIn } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Info, LogIn, ShieldCheck, Store, User } from 'lucide-react';
 import Button from '../../components/common/Button';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
+import { authAPI } from '../../services/api';
 import { getApiErrorMessage } from '../../utils/formatters';
 import { validateLoginForm } from '../../utils/validators';
 import './Auth.css';
@@ -21,14 +22,31 @@ export default function Login() {
   const [errors, setErrors] = useState({});
   const [authError, setAuthError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [demoEnabled, setDemoEnabled] = useState(false);
+  const [demoRoleLoading, setDemoRoleLoading] = useState('');
 
-  const { login } = useAuth();
+  const { login, demoLogin } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
 
   const redirectNotice = location.state?.notice;
   const redirectTarget = location.state?.from;
+
+  useEffect(() => {
+    let active = true;
+    authAPI
+      .demoStatus()
+      .then(({ data }) => {
+        if (active) setDemoEnabled(Boolean(data?.demoEnabled));
+      })
+      .catch(() => {
+        if (active) setDemoEnabled(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -51,6 +69,24 @@ export default function Login() {
       setAuthError(getApiErrorMessage(err, 'Invalid email or password.'));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDemoLogin = async (role) => {
+    setAuthError('');
+    setDemoRoleLoading(role);
+    try {
+      const data = await demoLogin(role);
+      showToast(`Signed in as ${data.user.name} (${data.user.role}).`, 'success');
+      if (redirectTarget && data.user.role === 'customer') {
+        navigate(redirectTarget, { replace: true });
+      } else {
+        navigate(getRoleRedirect(data.user.role), { replace: true });
+      }
+    } catch (err) {
+      setAuthError(getApiErrorMessage(err, `Demo ${role} login failed.`));
+    } finally {
+      setDemoRoleLoading('');
     }
   };
 
@@ -128,11 +164,61 @@ export default function Login() {
               {errors.password && <span className="form-error">{errors.password}</span>}
             </div>
 
-            <Button type="submit" variant="primary" size="lg" fullWidth loading={submitting}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={submitting}
+              disabled={Boolean(demoRoleLoading)}
+            >
               <LogIn size={17} />
               Login
             </Button>
           </form>
+
+          {demoEnabled && (
+            <div className="demo-login-box" aria-label="Quick Demo Login">
+              <div className="demo-login-header">Quick Demo Login</div>
+              <div className="demo-login-actions">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={demoRoleLoading === 'admin'}
+                  disabled={submitting || (Boolean(demoRoleLoading) && demoRoleLoading !== 'admin')}
+                  onClick={() => handleDemoLogin('admin')}
+                >
+                  <ShieldCheck size={14} />
+                  Login as Admin
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={demoRoleLoading === 'staff'}
+                  disabled={submitting || (Boolean(demoRoleLoading) && demoRoleLoading !== 'staff')}
+                  onClick={() => handleDemoLogin('staff')}
+                >
+                  <Store size={14} />
+                  Login as Staff
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  loading={demoRoleLoading === 'customer'}
+                  disabled={
+                    submitting || (Boolean(demoRoleLoading) && demoRoleLoading !== 'customer')
+                  }
+                  onClick={() => handleDemoLogin('customer')}
+                >
+                  <User size={14} />
+                  Login as Customer
+                </Button>
+              </div>
+            </div>
+          )}
 
           <p className="auth-footer-text">
             New customer?{' '}

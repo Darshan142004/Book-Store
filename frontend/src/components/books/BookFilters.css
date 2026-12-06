@@ -18,7 +18,23 @@
 }
 
 .book-filter-item {
-  min-width: 170px;
+  min-width: 165px;
+}
+
+.book-filter-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 190px;
+}
+
+.book-filter-price .form-input {
+  width: 90px;
+}
+
+.book-price-sep {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
 }
 
 .book-filter-select {

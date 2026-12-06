@@ -8,6 +8,16 @@ const AppError = require('../utils/AppError');
 const generateToken = require('../utils/generateToken');
 const { normalizeEmail } = require('../utils/normalizeContact');
 
+const DEMO_ACCOUNT_EMAILS = {
+  admin: process.env.SEED_ADMIN_EMAIL || 'admin@bookstore.local',
+  staff: process.env.SEED_STAFF_EMAIL || 'staff@bookstore.local',
+  customer: process.env.SEED_CUSTOMER_EMAIL || 'customer@bookstore.local',
+};
+
+function isDemoLoginEnabled() {
+  return process.env.NODE_ENV !== 'production' && process.env.DEMO_MODE === 'true';
+}
+
 function formatSafeUser(user) {
   return {
     id: user._id,
@@ -142,9 +152,66 @@ async function getProfile(req, res) {
   });
 }
 
+async function getDemoStatus(req, res) {
+  return res.status(200).json({
+    success: true,
+    demoEnabled: isDemoLoginEnabled(),
+  });
+}
+
+async function demoLogin(req, res) {
+  if (!isDemoLoginEnabled()) {
+    throw new AppError('Demo login is disabled in this environment.', 403);
+  }
+
+  const role = typeof req.body?.role === 'string' ? req.body.role.trim().toLowerCase() : '';
+  if (!['admin', 'staff', 'customer'].includes(role)) {
+    throw new AppError('Demo login role must be admin, staff, or customer.', 400);
+  }
+
+  const targetEmail = normalizeEmail(DEMO_ACCOUNT_EMAILS[role]);
+  const user = await User.findOne({ email: targetEmail, role });
+  if (!user) {
+    throw new AppError(
+      `Seeded demo ${role} account was not found. Run the seed script first.`,
+      404
+    );
+  }
+
+  if (user.status !== 'Active') {
+    throw new AppError('This demo account is currently suspended.', 403);
+  }
+
+  let customer = null;
+  if (user.role === 'customer') {
+    customer = await Customer.findOne({ userId: user._id });
+  }
+
+  await recordAudit({
+    entityType: 'User',
+    entityId: user._id,
+    action: 'DEMO_LOGIN',
+    performedBy: user._id,
+    performedByRole: user.role,
+    newState: { role: user.role, email: user.email },
+    details: `Quick Demo Login authenticated ${user.role} (${user.email})`,
+  });
+
+  const token = generateToken(user);
+  return res.status(200).json({
+    success: true,
+    message: `Signed in as demo ${user.role}.`,
+    token,
+    user: formatSafeUser(user),
+    customer,
+  });
+}
+
 module.exports = {
   register,
   login,
   getProfile,
+  getDemoStatus,
+  demoLogin,
 };
 

@@ -1,94 +1,140 @@
 const Book = require('../models/Book');
 const Customer = require('../models/Customer');
 const Order = require('../models/Order');
+const User = require('../models/User');
 const { roundINR } = require('../utils/currency');
 
-async function getSalesSummary() {
-  const [orderStats, totalBooks, lowStockCount, totalCustomers] = await Promise.all([
-    Order.aggregate([
-      {
-        $group: {
-          _id: null,
-          totalOrders: { $sum: 1 },
-          activeOrders: {
-            $sum: { $cond: [{ $ne: ['$orderStatus', 'Cancelled'] }, 1, 0] },
-          },
-          cancelledOrders: {
-            $sum: { $cond: [{ $eq: ['$orderStatus', 'Cancelled'] }, 1, 0] },
-          },
-          onlineOrders: {
-            $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: ['$orderSource', 'Online'] },
-                    { $ne: ['$orderStatus', 'Cancelled'] },
-                  ],
-                },
-                1,
-                0,
+function buildOrderDateMatch(startDate, endDate) {
+  const createdAt = {};
+  if (startDate && typeof startDate === 'string' && startDate.trim()) {
+    const start = new Date(`${startDate.trim()}T00:00:00.000+05:30`);
+    if (!Number.isNaN(start.getTime())) createdAt.$gte = start;
+  }
+  if (endDate && typeof endDate === 'string' && endDate.trim()) {
+    const end = new Date(`${endDate.trim()}T23:59:59.999+05:30`);
+    if (!Number.isNaN(end.getTime())) createdAt.$lte = end;
+  }
+  return Object.keys(createdAt).length > 0 ? { createdAt } : null;
+}
+
+async function getSalesSummary({ startDate, endDate } = {}) {
+  const dateMatch = buildOrderDateMatch(startDate, endDate);
+  const orderPipeline = [];
+  if (dateMatch) {
+    orderPipeline.push({ $match: dateMatch });
+  }
+  orderPipeline.push({
+    $group: {
+      _id: null,
+      totalOrders: { $sum: 1 },
+      activeOrders: {
+        $sum: { $cond: [{ $ne: ['$orderStatus', 'Cancelled'] }, 1, 0] },
+      },
+      cancelledOrders: {
+        $sum: { $cond: [{ $eq: ['$orderStatus', 'Cancelled'] }, 1, 0] },
+      },
+      onlineOrders: {
+        $sum: {
+          $cond: [
+            {
+              $and: [
+                { $eq: ['$orderSource', 'Online'] },
+                { $ne: ['$orderStatus', 'Cancelled'] },
               ],
             },
-          },
-          posOrders: {
-            $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: ['$orderSource', 'POS'] },
-                    { $ne: ['$orderStatus', 'Cancelled'] },
-                  ],
-                },
-                1,
-                0,
-              ],
-            },
-          },
-          totalSales: {
-            $sum: { $cond: [{ $ne: ['$orderStatus', 'Cancelled'] }, '$grandTotal', 0] },
-          },
-          onlineSales: {
-            $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: ['$orderSource', 'Online'] },
-                    { $ne: ['$orderStatus', 'Cancelled'] },
-                  ],
-                },
-                '$grandTotal',
-                0,
-              ],
-            },
-          },
-          posSales: {
-            $sum: {
-              $cond: [
-                {
-                  $and: [
-                    { $eq: ['$orderSource', 'POS'] },
-                    { $ne: ['$orderStatus', 'Cancelled'] },
-                  ],
-                },
-                '$grandTotal',
-                0,
-              ],
-            },
-          },
-          pendingOrders: {
-            $sum: {
-              $cond: [{ $in: ['$orderStatus', ['Pending', 'Confirmed', 'Packed']] }, 1, 0],
-            },
-          },
+            1,
+            0,
+          ],
         },
       },
-    ]),
+      posOrders: {
+        $sum: {
+          $cond: [
+            {
+              $and: [
+                { $eq: ['$orderSource', 'POS'] },
+                { $ne: ['$orderStatus', 'Cancelled'] },
+              ],
+            },
+            1,
+            0,
+          ],
+        },
+      },
+      totalSales: {
+        $sum: { $cond: [{ $ne: ['$orderStatus', 'Cancelled'] }, '$grandTotal', 0] },
+      },
+      onlineSales: {
+        $sum: {
+          $cond: [
+            {
+              $and: [
+                { $eq: ['$orderSource', 'Online'] },
+                { $ne: ['$orderStatus', 'Cancelled'] },
+              ],
+            },
+            '$grandTotal',
+            0,
+          ],
+        },
+      },
+      posSales: {
+        $sum: {
+          $cond: [
+            {
+              $and: [
+                { $eq: ['$orderSource', 'POS'] },
+                { $ne: ['$orderStatus', 'Cancelled'] },
+              ],
+            },
+            '$grandTotal',
+            0,
+          ],
+        },
+      },
+      pendingOrders: {
+        $sum: {
+          $cond: [{ $in: ['$orderStatus', ['Pending', 'Confirmed', 'Packed']] }, 1, 0],
+        },
+      },
+    },
+  });
+
+  const [
+    orderStats,
+    totalBooks,
+    lowStockCount,
+    totalCustomers,
+    totalUsers,
+    totalStaff,
+    inventoryStats,
+  ] = await Promise.all([
+    Order.aggregate(orderPipeline),
     Book.countDocuments({ status: 'Active' }),
     Book.countDocuments({
       status: 'Active',
       $expr: { $lte: ['$stockQuantity', '$lowStockThreshold'] },
     }),
     Customer.countDocuments({ status: 'Active' }),
+    User.countDocuments({ status: 'Active' }),
+    User.countDocuments({ status: 'Active', role: { $in: ['admin', 'staff'] } }),
+    Book.aggregate([
+      { $match: { status: 'Active' } },
+      {
+        $group: {
+          _id: null,
+          totalUnits: { $sum: '$stockQuantity' },
+          inventoryValue: {
+            $sum: {
+              $multiply: [
+                '$stockQuantity',
+                { $ifNull: ['$discountPrice', '$price'] },
+              ],
+            },
+          },
+        },
+      },
+    ]),
   ]);
 
   const raw = orderStats[0] || {
@@ -103,6 +149,8 @@ async function getSalesSummary() {
     pendingOrders: 0,
   };
 
+  const invRaw = inventoryStats[0] || { totalUnits: 0, inventoryValue: 0 };
+
   return {
     totalSales: roundINR(raw.totalSales),
     onlineSales: roundINR(raw.onlineSales),
@@ -116,14 +164,20 @@ async function getSalesSummary() {
     totalBooks,
     lowStockCount,
     totalCustomers,
+    totalUsers,
+    totalStaff,
+    totalInventoryUnits: invRaw.totalUnits,
+    inventoryValue: roundINR(invRaw.inventoryValue),
   };
 }
 
-async function getRevenueSeries({ period = 'daily', limit = 30 }) {
+async function getRevenueSeries({ period = 'daily', limit = 30, startDate, endDate } = {}) {
   const format = period === 'monthly' ? '%Y-%m' : '%Y-%m-%d';
+  const dateMatch = buildOrderDateMatch(startDate, endDate);
+  const matchStage = { orderStatus: { $ne: 'Cancelled' }, ...(dateMatch || {}) };
 
   const rows = await Order.aggregate([
-    { $match: { orderStatus: { $ne: 'Cancelled' } } },
+    { $match: matchStage },
     {
       $group: {
         _id: { $dateToString: { format, date: '$createdAt', timezone: '+05:30' } },
@@ -159,9 +213,12 @@ async function getRevenueSeries({ period = 'daily', limit = 30 }) {
   }));
 }
 
-async function getBestSellingBooks({ limit = 10 }) {
+async function getBestSellingBooks({ limit = 10, startDate, endDate } = {}) {
+  const dateMatch = buildOrderDateMatch(startDate, endDate);
+  const matchStage = { orderStatus: { $ne: 'Cancelled' }, ...(dateMatch || {}) };
+
   const rows = await Order.aggregate([
-    { $match: { orderStatus: { $ne: 'Cancelled' } } },
+    { $match: matchStage },
     { $unwind: '$items' },
     {
       $project: {

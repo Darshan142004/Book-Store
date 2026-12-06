@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { CheckCircle2, Minus, Plus, Printer, Receipt, Trash2, UserPlus } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { CheckCircle2, ClipboardList, Minus, Plus, Printer, Receipt, Trash2, UserPlus } from 'lucide-react';
 import Button from '../../components/common/Button';
 import Loader from '../../components/common/Loader';
 import SearchBar from '../../components/common/SearchBar';
@@ -8,7 +8,7 @@ import StatusBadge from '../../components/common/StatusBadge';
 import { useDebounce } from '../../hooks/useDebounce';
 import { useToast } from '../../hooks/useToast';
 import { bookAPI, customerAPI, orderAPI } from '../../services/api';
-import { computeCartTotals, formatINR, getApiErrorMessage } from '../../utils/formatters';
+import { computeCartTotals, formatDateTime, formatINR, getApiErrorMessage } from '../../utils/formatters';
 import './POSBilling.css';
 
 export default function POSBilling() {
@@ -35,6 +35,7 @@ export default function POSBilling() {
 
   const [submitting, setSubmitting] = useState(false);
   const [completedOrder, setCompletedOrder] = useState(null);
+  const [recentPosOrders, setRecentPosOrders] = useState([]);
   const [idempotencyKey, setIdempotencyKey] = useState(
     () => `pos-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
   );
@@ -54,21 +55,29 @@ export default function POSBilling() {
     }
   }, [debouncedBookSearch, showToast]);
 
-  const fetchCustomers = useCallback(
-    async (q = '') => {
-      try {
-        const { data } = await customerAPI.list({ search: q });
-        const list = data.customers || [];
-        setCustomers(list);
-        if (list.length > 0 && !selectedCustomerId) {
-          setSelectedCustomerId(list[0]._id);
-        }
-      } catch {
-        // ignore initial lookup error
-      }
-    },
-    [selectedCustomerId]
-  );
+  const fetchCustomers = useCallback(async (q = '') => {
+    try {
+      const { data } = await customerAPI.list({ search: q });
+      const list = data.customers || [];
+      setCustomers(list);
+      setSelectedCustomerId((prev) => {
+        if (list.length === 0) return '';
+        if (prev && list.some((c) => c._id === prev)) return prev;
+        return list[0]._id;
+      });
+    } catch {
+      // ignore initial lookup error
+    }
+  }, []);
+
+  const fetchRecentPosOrders = useCallback(async () => {
+    try {
+      const { data } = await orderAPI.listAll({ orderSource: 'POS', limit: 6 });
+      setRecentPosOrders(data.orders || []);
+    } catch {
+      // non-blocking
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -113,6 +122,13 @@ export default function POSBilling() {
         if (list.length > 0) {
           setSelectedCustomerId((prev) => prev || list[0]._id);
         }
+      })
+      .catch(() => {});
+
+    orderAPI
+      .listAll({ orderSource: 'POS', limit: 6 })
+      .then(({ data }) => {
+        if (active) setRecentPosOrders(data.orders || []);
       })
       .catch(() => {});
 
@@ -194,6 +210,11 @@ export default function POSBilling() {
       }
     }
 
+    if (Number(discountAmount) < 0) {
+      showToast('Discount amount cannot be negative.', 'error');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const payload = {
@@ -222,7 +243,7 @@ export default function POSBilling() {
       setNotes('');
       setWalkIn({ name: '', phone: '', email: '' });
       setIdempotencyKey(`pos-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
-      await Promise.all([fetchCatalog(), fetchCustomers('')]);
+      await Promise.all([fetchCatalog(), fetchCustomers(''), fetchRecentPosOrders()]);
       showToast(`POS sale ${data.order.orderNumber} completed!`, 'success');
     } catch (err) {
       showToast(getApiErrorMessage(err, 'Failed to complete POS sale.'), 'error');
@@ -240,6 +261,10 @@ export default function POSBilling() {
             Fast physical store billing using live shared inventory and instant INR invoices.
           </p>
         </div>
+        <Button size="sm" variant="outline" onClick={() => navigate('/manage/orders?source=POS')}>
+          <ClipboardList size={15} />
+          POS Order History
+        </Button>
       </div>
 
       {completedOrder && (
@@ -543,6 +568,75 @@ export default function POSBilling() {
           </form>
         </section>
       </div>
+
+      {recentPosOrders.length > 0 && (
+        <section className="card" style={{ marginTop: 'var(--space-6)' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: 'var(--space-4) var(--space-5)',
+              borderBottom: '1px solid var(--color-border)',
+            }}
+          >
+            <h2 style={{ fontSize: '1rem' }}>Recent POS Counter Sales</h2>
+            <Link
+              to="/manage/orders?source=POS"
+              style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-primary)' }}
+            >
+              View all POS orders &rarr;
+            </Link>
+          </div>
+          <div className="table-wrapper" style={{ border: 'none' }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Order / Invoice</th>
+                  <th>Customer</th>
+                  <th>Date</th>
+                  <th>Payment</th>
+                  <th>Total</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recentPosOrders.map((ord) => (
+                  <tr key={ord._id}>
+                    <td>
+                      <Link
+                        to={`/manage/orders/${ord._id}`}
+                        style={{ fontWeight: 600, color: 'var(--color-primary)' }}
+                      >
+                        {ord.orderNumber}
+                      </Link>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)' }}>
+                        {ord.invoiceNumber}
+                      </div>
+                    </td>
+                    <td>{ord.customerId?.name || 'Walk-in'}</td>
+                    <td>{formatDateTime(ord.createdAt)}</td>
+                    <td>
+                      {ord.paymentMethod} &middot; <StatusBadge label={ord.paymentStatus} />
+                    </td>
+                    <td style={{ fontWeight: 600 }}>{formatINR(ord.grandTotal)}</td>
+                    <td>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => navigate(`/manage/orders/${ord._id}/invoice`)}
+                      >
+                        <Printer size={14} />
+                        Invoice
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

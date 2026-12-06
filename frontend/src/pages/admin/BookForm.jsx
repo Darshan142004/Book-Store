@@ -96,6 +96,7 @@ export default function BookForm() {
     try {
       const payload = {
         ...formState,
+        isbn: formState.isbn.replace(/[\s-]/g, '').toUpperCase(),
         price: Number(formState.price),
         discountPrice: formState.discountPrice === '' ? null : Number(formState.discountPrice),
         lowStockThreshold: Number(formState.lowStockThreshold || 5),
@@ -333,11 +334,12 @@ export default function BookForm() {
           <input
             id="book-cover"
             type="url"
-            className="form-input"
+            className={`form-input ${errors.coverImage ? 'is-invalid' : ''}`}
             value={formState.coverImage}
             onChange={(e) => setField('coverImage', e.target.value)}
             placeholder="https://... (leave empty to use clean hardcover placeholder)"
           />
+          {errors.coverImage && <span className="form-error">{errors.coverImage}</span>}
         </div>
 
         <div className="form-group">

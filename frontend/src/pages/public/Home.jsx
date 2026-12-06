@@ -14,32 +14,42 @@ export default function Home() {
   const [books, setBooks] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  const [reloadTick, setReloadTick] = useState(0);
 
   const { isAdmin, isStaff } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
     let active = true;
-    async function loadStorefront() {
-      try {
-        const [booksRes, catRes] = await Promise.all([
-          bookAPI.list({ limit: 6, sort: 'newest' }),
-          categoryAPI.list({ activeOnly: true }),
-        ]);
+    Promise.all([
+      bookAPI.list({ limit: 6, sort: 'newest' }),
+      categoryAPI.list({ activeOnly: true }),
+    ])
+      .then(([booksRes, catRes]) => {
         if (!active) return;
         setBooks(booksRes.data.books || []);
         setCategories(catRes.data.categories || []);
-      } catch {
-        // Storefront continues cleanly even if backend is waking up
-      } finally {
+        setLoadError('');
+      })
+      .catch(() => {
+        if (active) setLoadError('Unable to load featured books right now. Please try again.');
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    }
-    loadStorefront();
+      });
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [reloadTick]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setLoadError('');
+    setReloadTick((t) => t + 1);
+  };
 
   const handleSearchSubmit = (query) => {
     const trimmed = query.trim();
@@ -159,6 +169,17 @@ export default function Home() {
 
           {loading ? (
             <Loader label="Loading featured books..." />
+          ) : loadError ? (
+            <div className="alert alert-danger" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+              <span>{loadError}</span>
+              <Button size="sm" variant="outline" onClick={handleRetry}>
+                Retry
+              </Button>
+            </div>
+          ) : books.length === 0 ? (
+            <div className="card card-padded" style={{ textAlign: 'center', color: 'var(--color-text-secondary)' }}>
+              No featured books are available in the catalogue yet.
+            </div>
           ) : (
             <div className="books-grid">
               {books.map((book) => (

@@ -30,6 +30,19 @@ export function AuthProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    const handleUnauthorized = () => {
+      localStorage.removeItem('bookstore_token');
+      setUser(null);
+      setCustomer(null);
+      setAuthLoading(false);
+    };
+    window.addEventListener('bookstore:unauthorized', handleUnauthorized);
+    return () => {
+      window.removeEventListener('bookstore:unauthorized', handleUnauthorized);
+    };
+  }, []);
+
+  useEffect(() => {
     const token = localStorage.getItem('bookstore_token');
     if (!token) return;
 
@@ -64,6 +77,14 @@ export function AuthProvider({ children }) {
     return data;
   };
 
+  const demoLogin = async (role) => {
+    const { data } = await authAPI.demoLogin(role);
+    localStorage.setItem('bookstore_token', data.token);
+    setUser(data.user);
+    setCustomer(data.customer || null);
+    return data;
+  };
+
   const register = async (payload) => {
     const { data } = await authAPI.register(payload);
     localStorage.setItem('bookstore_token', data.token);
@@ -87,6 +108,7 @@ export function AuthProvider({ children }) {
     isStaff: user?.role === 'staff',
     isCustomer: user?.role === 'customer',
     login,
+    demoLogin,
     register,
     logout,
     refreshProfile,

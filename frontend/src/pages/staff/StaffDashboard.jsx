@@ -14,6 +14,7 @@ export default function StaffDashboard() {
 
   const [orders, setOrders] = useState([]);
   const [lowStockBooks, setLowStockBooks] = useState([]);
+  const [staffSummary, setStaffSummary] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -21,11 +22,13 @@ export default function StaffDashboard() {
     Promise.all([
       orderAPI.listAll({ limit: 8 }),
       inventoryAPI.lowStock(),
+      orderAPI.staffSummary(),
     ])
-      .then(([ordersRes, lowRes]) => {
+      .then(([ordersRes, lowRes, sumRes]) => {
         if (!active) return;
         setOrders(ordersRes.data.orders || []);
         setLowStockBooks(lowRes.data.books || []);
+        setStaffSummary(sumRes.data.summary || null);
       })
       .catch(() => {})
       .finally(() => {
@@ -37,10 +40,14 @@ export default function StaffDashboard() {
     };
   }, []);
 
-  const pendingOnlineOrders = orders.filter(
-    (o) => o.orderSource === 'Online' && ['Pending', 'Confirmed', 'Packed'].includes(o.orderStatus)
-  ).length;
-  const posCount = orders.filter((o) => o.orderSource === 'POS').length;
+  const pendingOnlineOrders =
+    staffSummary?.pendingOnlineOrders ??
+    orders.filter(
+      (o) => o.orderSource === 'Online' && ['Pending', 'Confirmed', 'Packed'].includes(o.orderStatus)
+    ).length;
+  const posCount =
+    staffSummary?.totalPosOrders ?? orders.filter((o) => o.orderSource === 'POS').length;
+  const lowStockCount = staffSummary?.lowStockCount ?? lowStockBooks.length;
 
   return (
     <div>
@@ -66,9 +73,9 @@ export default function StaffDashboard() {
       <section className="stats-grid">
         <div className="card stat-card">
           <div>
-            <div className="stat-label">Recent POS Sales</div>
+            <div className="stat-label">POS Sales</div>
             <div className="stat-value">{posCount}</div>
-            <div className="stat-meta">Counter transactions</div>
+            <div className="stat-meta">Completed counter bills</div>
           </div>
           <div className="stat-icon-box is-success">
             <Receipt size={20} />
@@ -89,7 +96,7 @@ export default function StaffDashboard() {
         <div className="card stat-card">
           <div>
             <div className="stat-label">Low Stock Alerts</div>
-            <div className="stat-value">{lowStockBooks.length}</div>
+            <div className="stat-value">{lowStockCount}</div>
             <div className="stat-meta">Needs restock review</div>
           </div>
           <div className="stat-icon-box is-warning">

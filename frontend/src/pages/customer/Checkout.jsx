@@ -17,13 +17,7 @@ export default function Checkout() {
   const navigate = useNavigate();
 
   const [taxRate, setTaxRate] = useState(5);
-  const [shippingAddress, setShippingAddress] = useState({
-    street: customer?.address?.street || '',
-    city: customer?.address?.city || '',
-    state: customer?.address?.state || '',
-    postalCode: customer?.address?.postalCode || '',
-    phone: customer?.phone || '',
-  });
+  const [addressEdits, setAddressEdits] = useState({});
   const [paymentMethod, setPaymentMethod] = useState('COD');
   const [notes, setNotes] = useState('');
   const [errors, setErrors] = useState({});
@@ -32,7 +26,16 @@ export default function Checkout() {
 
   const [idempotencyKey] = useState(() => `web-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const [pendingOnlineOrder, setPendingOnlineOrder] = useState(null);
+  const [paymentSimError, setPaymentSimError] = useState('');
   const [verifying, setVerifying] = useState(false);
+
+  const shippingAddress = {
+    street: addressEdits.street ?? customer?.address?.street ?? '',
+    city: addressEdits.city ?? customer?.address?.city ?? '',
+    state: addressEdits.state ?? customer?.address?.state ?? '',
+    postalCode: addressEdits.postalCode ?? customer?.address?.postalCode ?? '',
+    phone: addressEdits.phone ?? customer?.phone ?? '',
+  };
 
   useEffect(() => {
     orderAPI
@@ -94,6 +97,7 @@ export default function Checkout() {
 
   const handleSimulatedPaymentVerify = async (outcome) => {
     if (!pendingOnlineOrder) return;
+    setPaymentSimError('');
     setVerifying(true);
     try {
       const { data } = await orderAPI.verifyPayment(pendingOnlineOrder._id, {
@@ -103,7 +107,9 @@ export default function Checkout() {
       showToast('Simulated payment verified and order confirmed.', 'success');
       navigate(`/customer/orders/${data.order._id}`, { replace: true });
     } catch (err) {
-      showToast(getApiErrorMessage(err, 'Simulated payment verification declined.'), 'error');
+      const msg = getApiErrorMessage(err, 'Simulated payment verification declined.');
+      setPaymentSimError(msg);
+      showToast(msg, 'error');
     } finally {
       setVerifying(false);
     }
@@ -124,6 +130,13 @@ export default function Checkout() {
             <strong>Pending</strong> on the server until verified below.
           </span>
         </div>
+
+        {paymentSimError && (
+          <div className="alert alert-danger" style={{ marginBottom: 'var(--space-4)' }} role="alert">
+            <AlertCircle size={17} />
+            <span>{paymentSimError}</span>
+          </div>
+        )}
 
         <div
           style={{
@@ -214,7 +227,7 @@ export default function Checkout() {
               className={`form-input ${errors.street ? 'is-invalid' : ''}`}
               value={shippingAddress.street}
               onChange={(e) => {
-                setShippingAddress((p) => ({ ...p, street: e.target.value }));
+                setAddressEdits((p) => ({ ...p, street: e.target.value }));
                 setErrors((p) => ({ ...p, street: '' }));
               }}
               placeholder="House/Flat No., Street, Landmark"
@@ -232,7 +245,7 @@ export default function Checkout() {
                 className={`form-input ${errors.city ? 'is-invalid' : ''}`}
                 value={shippingAddress.city}
                 onChange={(e) => {
-                  setShippingAddress((p) => ({ ...p, city: e.target.value }));
+                  setAddressEdits((p) => ({ ...p, city: e.target.value }));
                   setErrors((p) => ({ ...p, city: '' }));
                 }}
               />
@@ -248,7 +261,7 @@ export default function Checkout() {
                 className={`form-input ${errors.state ? 'is-invalid' : ''}`}
                 value={shippingAddress.state}
                 onChange={(e) => {
-                  setShippingAddress((p) => ({ ...p, state: e.target.value }));
+                  setAddressEdits((p) => ({ ...p, state: e.target.value }));
                   setErrors((p) => ({ ...p, state: '' }));
                 }}
               />
@@ -266,7 +279,7 @@ export default function Checkout() {
                 className={`form-input ${errors.postalCode ? 'is-invalid' : ''}`}
                 value={shippingAddress.postalCode}
                 onChange={(e) => {
-                  setShippingAddress((p) => ({ ...p, postalCode: e.target.value }));
+                  setAddressEdits((p) => ({ ...p, postalCode: e.target.value }));
                   setErrors((p) => ({ ...p, postalCode: '' }));
                 }}
               />
@@ -282,7 +295,7 @@ export default function Checkout() {
                 className={`form-input ${errors.phone ? 'is-invalid' : ''}`}
                 value={shippingAddress.phone}
                 onChange={(e) => {
-                  setShippingAddress((p) => ({ ...p, phone: e.target.value }));
+                  setAddressEdits((p) => ({ ...p, phone: e.target.value }));
                   setErrors((p) => ({ ...p, phone: '' }));
                 }}
               />

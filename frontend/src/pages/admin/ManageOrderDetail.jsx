@@ -66,10 +66,23 @@ export default function ManageOrderDetail() {
     );
   }
 
+  const pendingReturnQtyByBook = {};
+  for (const ret of order.returns || []) {
+    if (ret.status === 'Requested' || ret.status === 'Approved') {
+      for (const ri of ret.items || []) {
+        pendingReturnQtyByBook[ri.bookId] =
+          (pendingReturnQtyByBook[ri.bookId] || 0) + ri.quantity;
+      }
+    }
+  }
+
+  const getMaxReturnable = (item) =>
+    Math.max(0, item.quantity - item.returnedQuantity - (pendingReturnQtyByBook[item.bookId] || 0));
+
   const canCancel = ['Pending', 'Confirmed', 'Packed'].includes(order.orderStatus);
   const canCreateReturn =
     order.orderStatus === 'Delivered' &&
-    order.items.some((item) => item.quantity - item.returnedQuantity > 0);
+    order.items.some((item) => getMaxReturnable(item) > 0);
 
   const handleStatusUpdate = async (e) => {
     e.preventDefault();
@@ -478,7 +491,7 @@ export default function ManageOrderDetail() {
             <form onSubmit={handleCreateReturn}>
               <div className="modal-body">
                 {order.items.map((item) => {
-                  const maxQty = item.quantity - item.returnedQuantity;
+                  const maxQty = getMaxReturnable(item);
                   if (maxQty <= 0) return null;
                   return (
                     <div

@@ -12,6 +12,8 @@ async function getBooks(req, res) {
     search = '',
     categoryId,
     stockStatus,
+    minPrice,
+    maxPrice,
     status = 'Active',
     sort = 'newest',
     page = 1,
@@ -19,6 +21,7 @@ async function getBooks(req, res) {
   } = req.query;
 
   const filter = {};
+  const exprConditions = [];
 
   if (status && status !== 'All') {
     filter.status = status;
@@ -31,14 +34,28 @@ async function getBooks(req, res) {
   if (stockStatus === 'inStock') {
     filter.stockQuantity = { $gt: 0 };
   } else if (stockStatus === 'lowStock') {
-    filter.$expr = {
+    exprConditions.push({
       $and: [
         { $gt: ['$stockQuantity', 0] },
         { $lte: ['$stockQuantity', '$lowStockThreshold'] },
       ],
-    };
+    });
   } else if (stockStatus === 'outOfStock') {
     filter.stockQuantity = 0;
+  }
+
+  const effectivePriceExpr = { $ifNull: ['$discountPrice', '$price'] };
+  if (minPrice !== undefined && minPrice !== '' && Number.isFinite(Number(minPrice))) {
+    exprConditions.push({ $gte: [effectivePriceExpr, Number(minPrice)] });
+  }
+  if (maxPrice !== undefined && maxPrice !== '' && Number.isFinite(Number(maxPrice))) {
+    exprConditions.push({ $lte: [effectivePriceExpr, Number(maxPrice)] });
+  }
+
+  if (exprConditions.length === 1) {
+    filter.$expr = exprConditions[0];
+  } else if (exprConditions.length > 1) {
+    filter.$expr = { $and: exprConditions };
   }
 
   if (search && search.trim()) {

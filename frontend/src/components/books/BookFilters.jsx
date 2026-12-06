@@ -8,6 +8,10 @@ export default function BookFilters({
   onCategoryChange,
   stockStatus,
   onStockStatusChange,
+  minPrice,
+  maxPrice,
+  onMinPriceChange,
+  onMaxPriceChange,
   sortBy,
   onSortChange,
   hasActiveFilters,
@@ -52,6 +56,34 @@ export default function BookFilters({
               <option value="lowStock">Low Stock</option>
               <option value="outOfStock">Out of Stock</option>
             </select>
+          </div>
+
+          <div className="book-filter-item book-filter-price">
+            <label htmlFor="min-price-filter" className="sr-only">
+              Minimum Price INR
+            </label>
+            <input
+              id="min-price-filter"
+              type="number"
+              min="0"
+              className="form-input book-filter-select"
+              placeholder="Min ₹"
+              value={minPrice}
+              onChange={(e) => onMinPriceChange(e.target.value)}
+            />
+            <span className="book-price-sep">&ndash;</span>
+            <label htmlFor="max-price-filter" className="sr-only">
+              Maximum Price INR
+            </label>
+            <input
+              id="max-price-filter"
+              type="number"
+              min="0"
+              className="form-input book-filter-select"
+              placeholder="Max ₹"
+              value={maxPrice}
+              onChange={(e) => onMaxPriceChange(e.target.value)}
+            />
           </div>
 
           <div className="book-filter-item">

@@ -14,6 +14,7 @@ export default function ManageInventory() {
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState('stock');
   const [search, setSearch] = useState('');
+  const [ledgerType, setLedgerType] = useState('All');
   const debouncedSearch = useDebounce(search, 200);
 
   const [books, setBooks] = useState([]);
@@ -29,7 +30,7 @@ export default function ManageInventory() {
     let active = true;
     const req =
       activeTab === 'ledger'
-        ? inventoryAPI.transactions({ limit: 50 }).then(({ data }) => {
+        ? inventoryAPI.transactions({ type: ledgerType, limit: 50 }).then(({ data }) => {
             if (active) setTransactions(data.transactions || []);
           })
         : bookAPI
@@ -55,7 +56,7 @@ export default function ManageInventory() {
     return () => {
       active = false;
     };
-  }, [activeTab, debouncedSearch, reloadTick, showToast]);
+  }, [activeTab, debouncedSearch, ledgerType, reloadTick, showToast]);
 
   const loadData = () => setReloadTick((t) => t + 1);
 
@@ -122,7 +123,7 @@ export default function ManageInventory() {
           </button>
         </div>
 
-        {activeTab !== 'ledger' && (
+        {activeTab !== 'ledger' ? (
           <div style={{ width: '100%', maxWidth: '320px' }}>
             <SearchBar
               value={search}
@@ -130,6 +131,22 @@ export default function ManageInventory() {
               placeholder="Filter books by title or ISBN..."
             />
           </div>
+        ) : (
+          <select
+            className="form-select"
+            style={{ width: 'auto' }}
+            value={ledgerType}
+            onChange={(e) => setLedgerType(e.target.value)}
+            aria-label="Filter ledger by transaction type"
+          >
+            <option value="All">All Movements</option>
+            <option value="SALE">SALE</option>
+            <option value="RESTOCK">RESTOCK</option>
+            <option value="ADJUSTMENT">ADJUSTMENT</option>
+            <option value="DAMAGE">DAMAGE</option>
+            <option value="RETURN">RETURN</option>
+            <option value="CANCELLATION_RESTORE">CANCELLATION_RESTORE</option>
+          </select>
         )}
       </div>
 

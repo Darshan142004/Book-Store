@@ -1,4 +1,5 @@
 const { getStoreConfig } = require('../config/storeConfig');
+const Book = require('../models/Book');
 const Order = require('../models/Order');
 const {
   cancelOrder,
@@ -14,6 +15,29 @@ async function getOrderConfig(req, res) {
   return res.status(200).json({
     success: true,
     config: getStoreConfig(),
+  });
+}
+
+async function getStaffSummary(req, res) {
+  const [totalPosOrders, pendingOnlineOrders, lowStockCount] = await Promise.all([
+    Order.countDocuments({ orderSource: 'POS', orderStatus: { $ne: 'Cancelled' } }),
+    Order.countDocuments({
+      orderSource: 'Online',
+      orderStatus: { $in: ['Pending', 'Confirmed', 'Packed'] },
+    }),
+    Book.countDocuments({
+      status: 'Active',
+      $expr: { $lte: ['$stockQuantity', '$lowStockThreshold'] },
+    }),
+  ]);
+
+  return res.status(200).json({
+    success: true,
+    summary: {
+      totalPosOrders,
+      pendingOnlineOrders,
+      lowStockCount,
+    },
   });
 }
 
@@ -240,6 +264,7 @@ async function processReturnHandler(req, res) {
 
 module.exports = {
   getOrderConfig,
+  getStaffSummary,
   placeOnlineOrder,
   placePosOrder,
   getMyOrders,

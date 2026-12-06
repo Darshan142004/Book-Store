@@ -89,6 +89,9 @@ async function updateUserAccount(req, res) {
   if (user._id.toString() === req.user._id.toString() && status === 'Suspended') {
     throw new AppError('You cannot suspend your own active admin account.', 400);
   }
+  if (user._id.toString() === req.user._id.toString() && role && role !== 'admin') {
+    throw new AppError('You cannot change your own administrator role.', 400);
+  }
 
   const previousState = { role: user.role, status: user.status, name: user.name };
 

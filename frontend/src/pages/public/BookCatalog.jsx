@@ -17,6 +17,8 @@ export default function BookCatalog() {
   const selectedCategory = searchParams.get('category') || 'All';
 
   const [stockStatus, setStockStatus] = useState('All');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
   const [sortBy, setSortBy] = useState('newest');
   const [page, setPage] = useState(1);
 
@@ -27,6 +29,8 @@ export default function BookCatalog() {
   const [error, setError] = useState('');
 
   const debouncedQuery = useDebounce(searchTerm, 220);
+  const debouncedMinPrice = useDebounce(minPrice, 250);
+  const debouncedMaxPrice = useDebounce(maxPrice, 250);
 
   useEffect(() => {
     categoryAPI
@@ -42,6 +46,8 @@ export default function BookCatalog() {
         search: debouncedQuery,
         categoryId: selectedCategory,
         stockStatus: stockStatus === 'All' ? undefined : stockStatus,
+        minPrice: debouncedMinPrice !== '' ? debouncedMinPrice : undefined,
+        maxPrice: debouncedMaxPrice !== '' ? debouncedMaxPrice : undefined,
         sort: sortBy,
         page,
         limit: 9,
@@ -62,7 +68,7 @@ export default function BookCatalog() {
     return () => {
       active = false;
     };
-  }, [debouncedQuery, selectedCategory, stockStatus, sortBy, page]);
+  }, [debouncedQuery, selectedCategory, stockStatus, debouncedMinPrice, debouncedMaxPrice, sortBy, page]);
 
   const updateParam = (key, value) => {
     const next = new URLSearchParams(searchParams);
@@ -79,10 +85,14 @@ export default function BookCatalog() {
     searchTerm.trim() !== '' ||
     selectedCategory !== 'All' ||
     stockStatus !== 'All' ||
+    minPrice !== '' ||
+    maxPrice !== '' ||
     sortBy !== 'newest';
 
   const handleReset = () => {
     setStockStatus('All');
+    setMinPrice('');
+    setMaxPrice('');
     setSortBy('newest');
     setPage(1);
     setSearchParams({}, { replace: true });
@@ -113,6 +123,16 @@ export default function BookCatalog() {
           stockStatus={stockStatus}
           onStockStatusChange={(val) => {
             setStockStatus(val);
+            setPage(1);
+          }}
+          minPrice={minPrice}
+          maxPrice={maxPrice}
+          onMinPriceChange={(val) => {
+            setMinPrice(val);
+            setPage(1);
+          }}
+          onMaxPriceChange={(val) => {
+            setMaxPrice(val);
             setPage(1);
           }}
           sortBy={sortBy}

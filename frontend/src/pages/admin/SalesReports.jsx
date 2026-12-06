@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, Download, Globe, IndianRupee, ShoppingBag, Store } from 'lucide-react';
+import { AlertTriangle, Boxes, Download, Globe, IndianRupee, RotateCcw, ShoppingBag, Store } from 'lucide-react';
 import Button from '../../components/common/Button';
 import Loader from '../../components/common/Loader';
 import StatusBadge from '../../components/common/StatusBadge';
@@ -10,6 +10,8 @@ import { formatINR } from '../../utils/formatters';
 export default function SalesReports() {
   const { showToast } = useToast();
   const [period, setPeriod] = useState('daily');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
   const [summary, setSummary] = useState(null);
   const [revenueSeries, setRevenueSeries] = useState([]);
   const [bestSellers, setBestSellers] = useState([]);
@@ -18,10 +20,14 @@ export default function SalesReports() {
 
   useEffect(() => {
     let active = true;
+    const dateParams = {};
+    if (startDate) dateParams.startDate = startDate;
+    if (endDate) dateParams.endDate = endDate;
+
     Promise.all([
-      reportAPI.summary(),
-      reportAPI.revenue({ period }),
-      reportAPI.bestSellers({ limit: 10 }),
+      reportAPI.summary(dateParams),
+      reportAPI.revenue({ period, ...dateParams }),
+      reportAPI.bestSellers({ limit: 10, ...dateParams }),
       reportAPI.lowStock(),
     ])
       .then(([sumRes, revRes, bestRes, lowRes]) => {
@@ -41,7 +47,7 @@ export default function SalesReports() {
     return () => {
       active = false;
     };
-  }, [period, showToast]);
+  }, [period, startDate, endDate, showToast]);
 
   const handleExportCsv = () => {
     const headers = ['Period', 'Total Revenue (INR)', 'Online Revenue (INR)', 'POS Revenue (INR)', 'Order Count'];
@@ -79,6 +85,55 @@ export default function SalesReports() {
           <Download size={15} />
           Export CSV
         </Button>
+      </div>
+
+      <div className="card card-padded toolbar-row" style={{ marginBottom: 'var(--space-5)' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 'var(--space-3)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <label htmlFor="report-start" className="form-label" style={{ margin: 0, whiteSpace: 'nowrap' }}>
+              From:
+            </label>
+            <input
+              id="report-start"
+              type="date"
+              className="form-input"
+              style={{ width: 'auto' }}
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <label htmlFor="report-end" className="form-label" style={{ margin: 0, whiteSpace: 'nowrap' }}>
+              To:
+            </label>
+            <input
+              id="report-end"
+              type="date"
+              className="form-input"
+              style={{ width: 'auto' }}
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+          </div>
+          {(startDate || endDate) && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setStartDate('');
+                setEndDate('');
+              }}
+            >
+              <RotateCcw size={14} />
+              Clear Dates
+            </Button>
+          )}
+        </div>
+        <div style={{ fontSize: '0.8125rem', color: 'var(--color-text-secondary)' }}>
+          {startDate || endDate
+            ? `Filtered ${startDate || 'start'} to ${endDate || 'today'}`
+            : 'Showing all-time sales'}
+        </div>
       </div>
 
       <section className="stats-grid">
@@ -123,6 +178,19 @@ export default function SalesReports() {
           </div>
           <div className="stat-icon-box">
             <ShoppingBag size={20} />
+          </div>
+        </div>
+
+        <div className="card stat-card">
+          <div>
+            <div className="stat-label">Inventory Valuation</div>
+            <div className="stat-value">{formatINR(summary?.inventoryValue || 0)}</div>
+            <div className="stat-meta">
+              {summary?.totalInventoryUnits || 0} units across {summary?.totalBooks || 0} titles
+            </div>
+          </div>
+          <div className="stat-icon-box">
+            <Boxes size={20} />
           </div>
         </div>
       </section>

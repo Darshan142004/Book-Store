@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { ClipboardList, Eye, Printer } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { ChevronLeft, ChevronRight, ClipboardList, Eye, Printer } from 'lucide-react';
 import Button from '../../components/common/Button';
 import EmptyState from '../../components/common/EmptyState';
 import Loader from '../../components/common/Loader';
@@ -13,12 +13,18 @@ import { formatDateTime, formatINR } from '../../utils/formatters';
 
 export default function ManageOrders() {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { showToast } = useToast();
 
+  const initialSource = searchParams.get('source');
   const [orders, setOrders] = useState([]);
-  const [sourceFilter, setSourceFilter] = useState('All');
+  const [sourceFilter, setSourceFilter] = useState(
+    initialSource && ['Online', 'POS'].includes(initialSource) ? initialSource : 'All'
+  );
   const [statusFilter, setStatusFilter] = useState('All');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ total: 0, page: 1, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const debouncedSearch = useDebounce(search, 200);
 
@@ -29,10 +35,13 @@ export default function ManageOrders() {
         orderSource: sourceFilter,
         orderStatus: statusFilter,
         search: debouncedSearch,
-        limit: 50,
+        page,
+        limit: 20,
       })
       .then(({ data }) => {
-        if (active) setOrders(data.orders || []);
+        if (!active) return;
+        setOrders(data.orders || []);
+        setPagination(data.pagination || { total: 0, page: 1, totalPages: 1 });
       })
       .catch(() => {
         if (active) showToast('Failed to load orders.', 'error');
@@ -44,7 +53,19 @@ export default function ManageOrders() {
     return () => {
       active = false;
     };
-  }, [sourceFilter, statusFilter, debouncedSearch, showToast]);
+  }, [sourceFilter, statusFilter, debouncedSearch, page, showToast]);
+
+  const handleSourceChange = (ch) => {
+    setSourceFilter(ch);
+    setPage(1);
+    const next = new URLSearchParams(searchParams);
+    if (ch === 'All') {
+      next.delete('source');
+    } else {
+      next.set('source', ch);
+    }
+    setSearchParams(next, { replace: true });
+  };
 
   return (
     <div>
@@ -64,7 +85,7 @@ export default function ManageOrders() {
               key={ch}
               type="button"
               className={`tab-btn ${sourceFilter === ch ? 'is-active' : ''}`}
-              onClick={() => setSourceFilter(ch)}
+              onClick={() => handleSourceChange(ch)}
             >
               {ch === 'All' ? 'All Channels' : ch}
             </button>
@@ -75,7 +96,10 @@ export default function ManageOrders() {
           <div style={{ width: '240px' }}>
             <SearchBar
               value={search}
-              onChange={setSearch}
+              onChange={(val) => {
+                setSearch(val);
+                setPage(1);
+              }}
               placeholder="Order # or Invoice #..."
             />
           </div>
@@ -84,7 +108,10 @@ export default function ManageOrders() {
             className="form-select"
             style={{ width: 'auto' }}
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
             aria-label="Filter by order status"
           >
             <option value="All">All Statuses</option>
@@ -176,6 +203,40 @@ export default function ManageOrders() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!loading && pagination.totalPages > 1 && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 'var(--space-3)',
+            marginTop: 'var(--space-5)',
+          }}
+        >
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((p) => p - 1)}
+          >
+            <ChevronLeft size={16} />
+            Previous
+          </Button>
+          <span style={{ fontSize: '0.875rem', color: 'var(--color-text-secondary)' }}>
+            Page <strong>{pagination.page}</strong> of <strong>{pagination.totalPages}</strong>
+          </span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={page >= pagination.totalPages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            Next
+            <ChevronRight size={16} />
+          </Button>
         </div>
       )}
     </div>

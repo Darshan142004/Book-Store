@@ -5,6 +5,7 @@ const {
   getMyOrders,
   getOrderById,
   getOrderConfig,
+  getStaffSummary,
   patchOrderStatus,
   placeOnlineOrder,
   placePosOrder,
@@ -18,6 +19,7 @@ const { authorizeRoles } = require('../middleware/roleMiddleware');
 const router = express.Router();
 
 router.get('/config', getOrderConfig);
+router.get('/staff-summary', protect, authorizeRoles('admin', 'staff'), getStaffSummary);
 
 router.post('/online', protect, authorizeRoles('customer'), placeOnlineOrder);
 router.post('/pos', protect, authorizeRoles('admin', 'staff'), placePosOrder);
